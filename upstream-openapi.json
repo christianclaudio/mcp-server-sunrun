@@ -1,0 +1,321 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "Sunrun Partner API (route digest)",
+    "version": "2.0.1",
+    "description": "Method, path and parameter names of the Sunrun Partner API routes this server calls, for the OpenAPI drift check. Descriptions, examples and schemas are omitted."
+  },
+  "paths": {
+    "/v2/login": {
+      "post": {
+        "parameters": []
+      }
+    },
+    "/v2/leads/{prospectId}": {
+      "get": {
+        "parameters": [
+          {
+            "name": "prospectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      },
+      "patch": {
+        "parameters": [
+          {
+            "name": "prospectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      }
+    },
+    "/v2/contracts/{prospectId}": {
+      "get": {
+        "parameters": [
+          {
+            "name": "prospectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      }
+    },
+    "/v2/proposals/{proposalId}": {
+      "get": {
+        "parameters": [
+          {
+            "name": "proposalId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v2/{proposalId}/assetInfo": {
+      "get": {
+        "parameters": [
+          {
+            "name": "proposalId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v2/proposals/{proposalId}/attachments": {
+      "get": {
+        "parameters": [
+          {
+            "name": "proposalId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v2/register/{type}": {
+      "get": {
+        "parameters": [
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "String",
+              "enum": [
+                "meter",
+                "gateway"
+              ]
+            }
+          }
+        ]
+      },
+      "post": {
+        "parameters": []
+      }
+    },
+    "/v2/getPartnerSowDetail/{recordId}": {
+      "get": {
+        "parameters": [
+          {
+            "name": "recordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v3/webhooks/registration": {
+      "get": {
+        "parameters": []
+      },
+      "post": {
+        "parameters": []
+      }
+    },
+    "/services/data/v64.0/query": {
+      "get": {
+        "parameters": [
+          {
+            "name": "q",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v2/leads": {
+      "post": {
+        "parameters": []
+      }
+    },
+    "/v2/modifyProposal": {
+      "patch": {
+        "parameters": []
+      }
+    },
+    "/v2/proposals/{proposalname}/attachments/documentUploadUrl": {
+      "post": {
+        "parameters": [
+          {
+            "name": "proposalname",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/[AttachmentFilename]": {
+      "put": {
+        "parameters": [
+          {
+            "name": "AWSAccessKeyId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Expires",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "Signature",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v2/proposals/{proposalname}/attachments": {
+      "post": {
+        "parameters": [
+          {
+            "name": "proposalname",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v2/creditCheck": {
+      "get": {
+        "parameters": [
+          {
+            "name": "prospectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "contactId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "action",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "email",
+                "inPerson"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "/v2/attachments/multiDocumentUpload": {
+      "post": {
+        "parameters": []
+      }
+    },
+    "/v2/attachments/multiDocumentUpload/": {
+      "post": {
+        "parameters": []
+      }
+    },
+    "/services/data/v66.0/sobjects/WF_Note__c": {
+      "post": {
+        "parameters": []
+      }
+    },
+    "/services/data/v64.0/actions/custom/flow/SubmitQuoteAPI": {
+      "post": {
+        "parameters": []
+      }
+    },
+    "/services/data/v64.0/actions/custom/flow/DeclineQuoteAPI": {
+      "post": {
+        "parameters": []
+      }
+    },
+    "/services/data/v64.0/actions/custom/flow/AcceptWorkOrderAPI": {
+      "post": {
+        "parameters": []
+      }
+    },
+    "/services/data/v64.0/actions/custom/flow/DeclineWorkOrderAPI": {
+      "post": {
+        "parameters": []
+      }
+    },
+    "/services/data/v64.0/actions/custom/flow/ScheduleWorkOrderAPI": {
+      "post": {
+        "parameters": []
+      }
+    },
+    "/services/data/v64.0/actions/custom/flow/RescheduleWorkOrderAPI": {
+      "post": {
+        "parameters": []
+      }
+    },
+    "/services/data/v64.0/actions/custom/flow/SubmitWorkOrderAPI": {
+      "post": {
+        "parameters": []
+      }
+    },
+    "/services/data/v64.0/actions/custom/flow/HICSoldPendingSchedulingWorkOrderAPI": {
+      "post": {
+        "parameters": []
+      }
+    },
+    "/services/data/v64.0/actions/custom/flow/RedesignWorkOrderAPI": {
+      "post": {
+        "parameters": []
+      }
+    },
+    "/v3/webhooks/registration/test": {
+      "post": {
+        "parameters": []
+      }
+    }
+  }
+}

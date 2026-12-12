@@ -1,0 +1,139 @@
+[build-system]
+requires = ["hatchling>=1.32.4,<2", "uv-dynamic-versioning>=0.14.1,<0.15"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mcp-server-sunrun"
+dynamic = ["version"]
+description = "Model Context Protocol (MCP) server for the Sunrun Partner API"
+readme = "README.md"
+license = "Apache-2.0"
+authors = [
+    { name = "Christian Claudio", email = "christianclaudio@mail.com" }
+]
+requires-python = ">=3.11"
+keywords = ["mcp", "model-context-protocol", "ai", "agents", "fastmcp", "sunrun", "solar"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
+dependencies = [
+    "mcp>=2.3.0",
+    "fastmcp>=4.2.7",
+    # certifi floor from FastMCP's October 2026 certificate authority incident notice:
+    # https://github.com/PrefectHQ/fastmcp/blob/main/SECURITY.md#certificate-authority-incident-october-2026
+    # httpx verifies upstream TLS against certifi's bundle.
+    "certifi>=2026.11.20",
+    "httpx>=0.29.0",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.3",
+]
+
+[project.optional-dependencies]
+# Code Mode is optional: FastMCP ships its pydantic-monty sandbox as the code-mode extra.
+# Users install mcp-server-<name>[code-mode]; dev repeats the same pin so tests run execute.
+code-mode = [
+    "fastmcp[code-mode]>=4.2.7",
+]
+dev = [
+    "fastmcp[code-mode]>=4.2.7",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.4.1.post1",
+    "pytest-cov>=7.1.0",
+    "mypy>=2.4.1",
+    "opentelemetry-sdk>=1.45.3",
+    "ruff>=0.17.6",
+    "twine>=7.0.0",
+    "packaging>=26.4",
+]
+
+[project.scripts]
+mcp-server-sunrun = "sunrun_mcp.server:main"
+sunrun-mcp = "sunrun_mcp.server:main"
+
+[project.urls]
+Homepage = "https://github.com/christianclaudio/mcp-server-sunrun"
+Documentation = "https://github.com/christianclaudio/mcp-server-sunrun#readme"
+Repository = "https://github.com/christianclaudio/mcp-server-sunrun.git"
+Issues = "https://github.com/christianclaudio/mcp-server-sunrun/issues"
+Changelog = "https://github.com/christianclaudio/mcp-server-sunrun/releases"
+
+[dependency-groups]
+# Exact build-backend pins for the Docker image (not installed by default). uv.lock carries
+# their closure with hashes; scripts/gen_build_backend.py writes docker/build-backend.txt
+# from it, and tests/test_build_backend_lock.py fails if either drifts or leaves the
+# [build-system] ranges.
+build-backend = [
+    "hatchling==1.33.0",
+    "uv-dynamic-versioning==0.14.1",
+]
+
+[tool.hatch.version]
+source = "uv-dynamic-versioning"
+
+[tool.uv-dynamic-versioning]
+vcs = "git"
+style = "pep440"
+bump = true
+fallback-version = "0.0.0"
+
+[tool.uv]
+# uv 0.13.4 ships the updated bundled root certificates named in FastMCP's certificate authority
+# incident notice; uv refuses to run below this, and astral-sh/setup-uv installs from it.
+# https://docs.astral.sh/uv/reference/settings/#required-version
+required-version = ">=0.13.4"
+cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true, tags = true } }]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/sunrun_mcp"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "N"]
+ignore = ["B008"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+no_implicit_optional = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+pythonpath = ["src", "."]
+markers = [
+    "live: needs a real upstream; opt in with MCP_LIVE_TESTS=1 plus credentials",
+]
+# Category only. A module regex is matched against the warning's stacklevel
+# caller, so it would miss our own FastMCP calls and would fail on a
+# third-party DeprecationWarning raised inside fastmcp.
+filterwarnings = [
+    "error::fastmcp.exceptions.FastMCPDeprecationWarning",
+]
+addopts = "-m 'not live' --strict-markers --cov=src/sunrun_mcp --cov-report=term-missing --cov-fail-under=100"
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "if __name__ == .__main__.:",
+    "raise NotImplementedError",
+]

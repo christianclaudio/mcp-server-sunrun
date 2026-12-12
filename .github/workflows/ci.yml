@@ -1,0 +1,458 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  # Merges made by dependabot-automerge.yml use GITHUB_TOKEN, and pushes made
+  # with GITHUB_TOKEN don't trigger push workflows, so the push trigger above
+  # misses them. The weekly run tests main itself on Saturday afternoon Eastern,
+  # after the Saturday morning Dependabot run (.github/dependabot.yml), and is the
+  # only scheduled run of the drift-check job (manual dispatch also runs it);
+  # schedule runs only on the default branch.
+  # timezone keeps it at 14:17 Eastern through daylight saving changes. The minute
+  # is off the hour to avoid peak scheduler load.
+  schedule:
+    - cron: '17 14 * * 6'
+      timezone: "America/New_York"
+  workflow_dispatch:
+
+concurrency:
+  # Each push to main gets its own group, keyed on the commit SHA, so runs for
+  # different main commits never wait behind, replace or cancel each other.
+  # Pull request runs share one group per PR ref, and a new push to the PR cancels
+  # the run in progress.
+  # Scheduled and workflow_dispatch runs on main share the CI-refs/heads/main
+  # group and never cancel a run in progress; only the newest pending run waits,
+  # and older pending runs are dropped.
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  lint-and-types:
+    name: Lint and types
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          # Newest uv that meets pyproject.toml's [tool.uv] required-version (>=0.13.4, from
+          # FastMCP's October 2026 certificate authority incident notice).
+          version-file: "pyproject.toml"
+          enable-cache: true
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: uv sync --locked --extra dev --python 3.11
+
+      - name: Check code formatting
+        run: uv run ruff format --check .
+
+      - name: Run linter
+        run: uv run ruff check .
+
+      - name: Static type analysis
+        run: uv run mypy --strict src
+
+  test:
+    name: Tests (py${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          # Newest uv that meets pyproject.toml's [tool.uv] required-version (>=0.13.4, from
+          # FastMCP's October 2026 certificate authority incident notice).
+          version-file: "pyproject.toml"
+          enable-cache: true
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        # The code-mode extra is installed explicitly; with CI set, tests/conftest.py
+        # aborts the run if the Code Mode sandbox is missing instead of skipping its tests.
+        run: uv sync --locked --extra dev --extra code-mode --python "$PYTHON_VERSION"
+        env:
+          PYTHON_VERSION: ${{ matrix.python-version }}
+
+      - name: Run unit test suite
+        run: uv run pytest
+
+  # One required check for the whole matrix. The name stays "Tests" when a
+  # Python version is added or removed, so branch protection does not change
+  # with the matrix. It runs even when a leg fails and fails unless every leg
+  # succeeded.
+  tests:
+    name: Tests
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail unless the test matrix succeeded
+        run: |
+          if [ "${{ needs.test.result }}" != "success" ]; then
+            echo "test matrix result: ${{ needs.test.result }}"
+            exit 1
+          fi
+
+  tool-contract:
+    name: Tool contract assertions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          # Newest uv that meets pyproject.toml's [tool.uv] required-version (>=0.13.4, from
+          # FastMCP's October 2026 certificate authority incident notice).
+          version-file: "pyproject.toml"
+          enable-cache: true
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: uv sync --locked --extra dev --python 3.11
+
+      - name: Verify tool contracts
+        run: uv run python scripts/check_tool_contract.py
+
+      - name: Verify OpenAPI drift
+        run: uv run python scripts/check_openapi_drift.py --spec-file upstream-openapi.json
+
+  conformance:
+    name: Protocol conformance
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          # Newest uv that meets pyproject.toml's [tool.uv] required-version (>=0.13.4, from
+          # FastMCP's October 2026 certificate authority incident notice).
+          version-file: "pyproject.toml"
+          enable-cache: true
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: uv sync --locked --extra dev --python 3.11
+
+      - name: Protocol conformance suite
+        run: ./scripts/check_conformance.sh
+
+  build-check:
+    name: Build and package check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          # Newest uv that meets pyproject.toml's [tool.uv] required-version (>=0.13.4, from
+          # FastMCP's October 2026 certificate authority incident notice).
+          version-file: "pyproject.toml"
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: uv sync --locked --extra dev --python 3.11
+
+      - name: Build wheel and sdist
+        run: uv build
+
+      - name: Check packaged skills are in the wheel
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          sources=(src/sunrun_mcp/skills/*/SKILL.md)
+          source_count=${#sources[@]}
+          wheels=(dist/*.whl)
+          if [[ ${#wheels[@]} -ne 1 ]]; then
+            echo "expected exactly one wheel in dist/, found ${#wheels[@]}" >&2
+            exit 1
+          fi
+          wheel=${wheels[0]}
+          wheel_list=$(mktemp)
+          python -m zipfile -l "$wheel" > "$wheel_list"
+          mapfile -t wheel_skills < <(sed -n 's/^\(sunrun_mcp\/skills\/[^/ ]\+\/SKILL\.md\).*/\1/p' "$wheel_list" | sort -u)
+          rm -f "$wheel_list"
+          wheel_count=${#wheel_skills[@]}
+          echo "skills in source: ${source_count}, skills in wheel: ${wheel_count}"
+          if [[ "$source_count" -eq 0 ]]; then
+            echo "found zero skills under src/sunrun_mcp/skills/*/SKILL.md"
+          fi
+          if [[ "$source_count" -gt 0 ]]; then
+            for path in "${sources[@]}"; do
+              echo "$path"
+            done
+          fi
+          if [[ "$wheel_count" -gt 0 ]]; then
+            for path in "${wheel_skills[@]}"; do
+              echo "$path"
+            done
+          fi
+          missing=0
+          if [[ "$source_count" -gt 0 ]]; then
+            for path in "${sources[@]}"; do
+              name=$(basename "$(dirname "$path")")
+              packaged="sunrun_mcp/skills/${name}/SKILL.md"
+              found=0
+              if [[ "$wheel_count" -gt 0 ]]; then
+                for wheel_path in "${wheel_skills[@]}"; do
+                  if [[ "$wheel_path" == "$packaged" ]]; then
+                    found=1
+                    break
+                  fi
+                done
+              fi
+              if [[ "$found" -ne 1 ]]; then
+                echo "missing from wheel: ${packaged}" >&2
+                missing=1
+              fi
+            done
+          fi
+          exit "$missing"
+
+      - name: Reject fallback and untagged versions
+        # No v* tag exists yet, so 0.0.1.devN is expected; drop the flag after the first tag.
+        run: uv run python scripts/check_version.py --allow-untagged
+
+      - name: Validate distribution
+        run: uv run twine check dist/*
+
+  docker-build:
+    name: Container image build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build image (no push)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
+        with:
+          context: .
+          push: false
+          load: true
+          tags: mcp-server-ci:test
+
+      - name: Image label matches server.json name
+        run: |
+          EXPECTED="$(jq -r .name server.json)"
+          ACTUAL="$(docker inspect --format '{{ index .Config.Labels "io.modelcontextprotocol.server.name" }}' mcp-server-ci:test)"
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "::error::image label '${ACTUAL}' does not match server.json name '${EXPECTED}'"
+            exit 1
+          fi
+          echo "Image label matches ${EXPECTED}"
+
+      - name: Runtime image has the project and no build backend
+        # The builder installs the build backend to /tmp/build-backend, outside the venv the
+        # runtime stage copies, so no build-only package from docker/build-backend.txt may be
+        # in the image. packaging is left out on purpose: fastmcp-slim needs it at runtime
+        # (uv.lock).
+        run: |
+          PROJECT="$(grep -m 1 '^name = ' pyproject.toml | cut -d '"' -f 2)"
+          docker run --rm --entrypoint pip mcp-server-ci:test show "$PROJECT" > /dev/null
+          for pkg in hatchling uv-dynamic-versioning dunamai trove-classifiers tomlkit jinja2 \
+            MarkupSafe pathspec pluggy; do
+            if docker run --rm --entrypoint pip mcp-server-ci:test show "$pkg" > /dev/null 2>&1; then
+              echo "::error::build backend package $pkg is in the runtime image"
+              exit 1
+            fi
+          done
+          echo "Runtime image has $PROJECT and no build backend"
+
+      - name: Runtime image has the packaged skills
+        # The wheel check only sees the archive. The runtime image is what ships,
+        # so it must contain the same skill folders as the checkout.
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          source_files=(src/sunrun_mcp/skills/*/SKILL.md)
+          source_list="$(mktemp)"
+          image_list="$(mktemp)"
+          if [[ ${#source_files[@]} -gt 0 ]]; then
+            for path in "${source_files[@]}"; do
+              basename "$(dirname "$path")"
+            done | sort > "$source_list"
+          else
+            : > "$source_list"
+          fi
+          docker run --rm --network none --entrypoint python mcp-server-ci:test -c 'import stat
+          import sunrun_mcp
+          from pathlib import Path
+          root = Path(sunrun_mcp.__file__).parent
+          names = sorted(
+              path.parent.name
+              for path in root.glob("skills/*/SKILL.md")
+              if stat.S_ISREG(path.lstat().st_mode)
+          )
+          import sys
+          sys.stdout.write("".join(f"{name}\n" for name in names))
+          ' > "$image_list"
+          source_count="$(wc -l < "$source_list" | tr -d " ")"
+          image_count="$(wc -l < "$image_list" | tr -d " ")"
+          echo "skills in source: ${source_count}, skills in image: ${image_count}"
+          echo "source skills:"
+          cat "$source_list"
+          echo "image skills:"
+          cat "$image_list"
+          if [[ "$source_count" -eq 0 ]]; then
+            echo "::error::checkout has no packaged skills under src/sunrun_mcp/skills"
+            exit 1
+          fi
+          if [[ "$source_count" -ne "$image_count" ]]; then
+            echo "::error::skills in source: ${source_count}, skills in image: ${image_count}"
+            exit 1
+          fi
+          if ! diff -u "$source_list" "$image_list"; then
+            echo "::error::packaged skill names in the checkout and the image differ"
+            exit 1
+          fi
+
+      - name: Image serves MCP over stdio
+        # Starts the runtime image on its default stdio transport with no network, sends
+        # initialize, notifications/initialized and tools/list, and holds stdin open until
+        # the tools/list reply arrives so the check does not depend on shutdown-on-EOF timing.
+        # Replies are matched by JSON-RPC id, not by line order, and every non-empty stdout line
+        # must parse as exactly one JSON-RPC 2.0 message (stdio is newline-delimited).
+        run: |
+          set -euo pipefail
+          IN="$RUNNER_TEMP/mcp-in"
+          OUT="$RUNNER_TEMP/mcp-out"
+          mkfifo "$IN"
+          : > "$OUT"
+          timeout --kill-after=5 60 docker run -i --rm --network none mcp-server-ci:test < "$IN" > "$OUT" &
+          SERVER=$!
+          exec 3> "$IN"
+          MESSAGES='split("\n") | map(select(length > 0) | fromjson | if type == "object" and .jsonrpc == "2.0" then . else error("stdout line is not a JSON-RPC 2.0 message") end)'
+          wait_for_id() {
+            for _ in $(seq 1 150); do
+              if jq -Rse --argjson id "$1" "$MESSAGES | any(.[]; .id == \$id)" "$OUT" > /dev/null 2>&1; then
+                return 0
+              fi
+              sleep 0.2
+            done
+            echo "No reply with id $1 within 30s"; cat "$OUT"; exit 1
+          }
+          printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"ci-smoke","version":"0"}}}' >&3
+          wait_for_id 1
+          printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}' >&3
+          printf '%s\n' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' >&3
+          wait_for_id 2
+          exec 3>&-
+          wait "$SERVER"
+          jq -Rse "$MESSAGES"' | map(select(.id == 1)) | length == 1 and .[0].result.protocolVersion == "2025-11-25"' "$OUT"
+          jq -Rse "$MESSAGES"' | map(select(.id == 2)) | length == 1 and (.[0].result.tools | type == "array" and length > 0)' "$OUT"
+          echo "Image answered initialize and tools/list over stdio"
+
+      - name: Builder fails below the ca-certificates floor
+        # Raising CA_CERTIFICATES_FLOOR above any real Debian version makes the installed
+        # package older than the floor, whatever version the base image or trixie-security
+        # ships, so this is deterministic. The build must fail at the builder's floor check,
+        # with its message, and before the pip bootstrap step starts.
+        run: |
+          set +e
+          docker build --target builder --progress=plain \
+            --build-arg CA_CERTIFICATES_FLOOR=99991231 . > ca-floor.log 2>&1
+          status=$?
+          set -e
+          cat ca-floor.log
+          if [ "$status" -eq 0 ]; then
+            echo "::error::builder built with a ca-certificates floor above the installed version"
+            exit 1
+          fi
+          if ! grep -q "is older than the floor 99991231" ca-floor.log; then
+            echo "::error::builder failed, but not at the ca-certificates floor check"
+            exit 1
+          fi
+          if grep -q -- "--require-hashes" ca-floor.log; then
+            echo "::error::the pip bootstrap step started before the ca-certificates floor check failed"
+            exit 1
+          fi
+          echo "Builder stops at the ca-certificates floor check before any pip step"
+
+  drift-check:
+    name: Check API Drift
+    # Scheduled and manual runs only; pushes and pull requests skip it.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          # Newest uv that meets pyproject.toml's [tool.uv] required-version (>=0.13.4, from
+          # FastMCP's October 2026 certificate authority incident notice).
+          version-file: "pyproject.toml"
+          enable-cache: true
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: uv sync --locked --extra dev --python 3.11
+
+      # The check needs an OpenAPI document and exits 2 without one. upstream-openapi.json is a
+      # route-only digest (method, path, parameters) of the Sunrun Partner API document that
+      # Sunrun shares with partners; refresh it when Sunrun sends a new version.
+      - name: Run OpenAPI drift detection
+        run: uv run python scripts/check_openapi_drift.py --spec-file upstream-openapi.json

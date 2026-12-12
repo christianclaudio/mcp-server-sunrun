@@ -1,0 +1,5 @@
+# pip for the Dockerfile builder's bootstrap, installed with --require-hashes so the install
+# does not depend on TLS trust. Hash of the py3-none-any wheel from PyPI's JSON API
+# (digests.sha256). Bump this pin and hash together with the pip floor; Dependabot also bumps this file.
+pip==26.3 \
+    --hash=sha256:f3b60b20ffaadd4415ed7957212a38ac63fa4c5fa375bd0f4a797777940fad13

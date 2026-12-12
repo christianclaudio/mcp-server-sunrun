@@ -1,0 +1,110 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.christianclaudio/sunrun",
+  "description": "MCP server for the Sunrun Partner API: leads, proposals, milestones, work orders, SOQL export.",
+  "status": "active",
+  "repository": {
+    "url": "https://github.com/christianclaudio/mcp-server-sunrun",
+    "source": "github"
+  },
+  "version": "0.0.0",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "registryBaseUrl": "https://pypi.org",
+      "identifier": "mcp-server-sunrun",
+      "version": "0.0.0",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "SUNRUN_USERNAME",
+          "description": "Sunrun partner API username (REST login)",
+          "isRequired": true
+        },
+        {
+          "name": "SUNRUN_PASSWORD",
+          "description": "Sunrun partner API password (REST login)",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "SUNRUN_SANDBOX",
+          "description": "Log in to the Sunrun staging environment (true) or production (false)",
+          "default": "true"
+        },
+        {
+          "name": "SUNRUN_MCP_PROFILE",
+          "description": "Server profile (read-only, sales-ops, project-ops, workorder-ops, full)",
+          "default": "read-only",
+          "choices": ["read-only", "sales-ops", "project-ops", "workorder-ops", "full"],
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "SUNRUN_READONLY",
+          "description": "Expose only tools annotated read-only (default on; set 0 to use write tools)",
+          "default": "1"
+        },
+        {
+          "name": "SUNRUN_WEBHOOK_USERNAME",
+          "description": "Optional webhook OAuth2 client id, for the webhook get, register and test tools"
+        },
+        {
+          "name": "SUNRUN_WEBHOOK_PASSWORD",
+          "description": "Optional webhook OAuth2 client secret, for the webhook get, register and test tools",
+          "isSecret": true
+        }
+      ]
+    },
+    {
+      "registryType": "oci",
+      "identifier": "ghcr.io/christianclaudio/mcp-server-sunrun:0.0.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "SUNRUN_USERNAME",
+          "description": "Sunrun partner API username (REST login)",
+          "isRequired": true
+        },
+        {
+          "name": "SUNRUN_PASSWORD",
+          "description": "Sunrun partner API password (REST login)",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "SUNRUN_SANDBOX",
+          "description": "Log in to the Sunrun staging environment (true) or production (false)",
+          "default": "true"
+        },
+        {
+          "name": "SUNRUN_MCP_PROFILE",
+          "description": "Server profile (read-only, sales-ops, project-ops, workorder-ops, full)",
+          "default": "read-only",
+          "choices": ["read-only", "sales-ops", "project-ops", "workorder-ops", "full"],
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "SUNRUN_READONLY",
+          "description": "Expose only tools annotated read-only (default on; set 0 to use write tools)",
+          "default": "1"
+        },
+        {
+          "name": "SUNRUN_WEBHOOK_USERNAME",
+          "description": "Optional webhook OAuth2 client id, for the webhook get, register and test tools"
+        },
+        {
+          "name": "SUNRUN_WEBHOOK_PASSWORD",
+          "description": "Optional webhook OAuth2 client secret, for the webhook get, register and test tools",
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}
