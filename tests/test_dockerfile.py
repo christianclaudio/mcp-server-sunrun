@@ -111,10 +111,14 @@ def test_pip_bootstrap_is_hash_pinned() -> None:
     assert "--only-binary=:all:" in bootstrap
     assert "legacy-certs" not in DOCKERFILE
     pins = re.findall(
-        r"^pip==(\S+)\s*\\\n\s+--hash=sha256:([0-9a-f]{64})$", BOOTSTRAP, re.MULTILINE
+        r"^pip==(\S+)((?:\s*\\\n\s+--hash=sha256:[0-9a-f]{64})+)$", BOOTSTRAP, re.MULTILINE
     )
     assert len(pins) == 1
-    version = tuple(int(part) for part in pins[0][0].split("."))
+    version_text, hash_lines = pins[0]
+    hashes = re.findall(r"sha256:([0-9a-f]{64})", hash_lines)
+    assert hashes
+    assert len(set(hashes)) == len(hashes)
+    version = tuple(int(part) for part in version_text.split("."))
     assert version >= (26, 2, 2)
 
 
