@@ -34,7 +34,7 @@ Consult these before designing or changing tools, and never invent wire behavior
 - `scripts/check_tool_contract.py` — source of truth for expected tools and annotations (never hard-code tool counts elsewhere).
 - `scripts/check_openapi_drift.py` + `upstream-openapi.json` — route/parameter drift check. `upstream-openapi.json` is a route-only digest (method, path, parameter names) of the Sunrun document for the routes this server calls; refresh it from a new Sunrun document and never commit the full vendor document. Deliberate unresolvable calls need `# drift-ignore: <reason>`.
 - `scripts/check_conformance.sh` + `conformance-baseline.yml` — MCP 2026-07-28 conformance.
-- `scripts/release_notes.py`, `scripts/check_version.py` — release notes from squash commits since the last `v*` tag; wheel version check after `uv build`. CI passes `--allow-untagged` until the first tag exists; remove the flag after it.
+- `scripts/release_notes.py`, `scripts/check_version.py` — release notes from squash commits since the last `v*` tag; wheel version check after `uv build`. CI runs `scripts/check_version.py` without `--allow-untagged`, since `v0.0.1` is tagged.
 - `tests/` — 100% offline tests (`httpx.MockTransport` fakes the login, token and API routes); `test_live.py` is opt-in (`-m live`, `MCP_LIVE_TESTS=1` + credentials).
 - `.github/workflows/` — `ci.yml`, `dependabot-automerge.yml`, `release.yml`.
 - `server.json`, `Dockerfile`, `pyproject.toml`, `fastmcp.json`.
