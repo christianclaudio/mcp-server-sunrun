@@ -265,8 +265,8 @@ jobs:
           exit "$missing"
 
       - name: Reject fallback and untagged versions
-        # No v* tag exists yet, so 0.0.1.devN is expected; drop the flag after the first tag.
-        run: uv run python scripts/check_version.py --allow-untagged
+        # v0.0.1 is tagged, so an untagged 0.0.1.devN is rejected.
+        run: uv run python scripts/check_version.py
 
       - name: Validate distribution
         run: uv run twine check dist/*
