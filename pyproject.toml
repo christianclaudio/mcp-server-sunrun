@@ -28,7 +28,7 @@ classifiers = [
 ]
 dependencies = [
     "mcp>=2.3.0",
-    "fastmcp>=4.2.7",
+    "fastmcp>=4.2.10",
     # certifi floor from FastMCP's October 2026 certificate authority incident notice:
     # https://github.com/PrefectHQ/fastmcp/blob/main/SECURITY.md#certificate-authority-incident-october-2026
     # httpx verifies upstream TLS against certifi's bundle.
@@ -42,16 +42,16 @@ dependencies = [
 # Code Mode is optional: FastMCP ships its pydantic-monty sandbox as the code-mode extra.
 # Users install mcp-server-<name>[code-mode]; dev repeats the same pin so tests run execute.
 code-mode = [
-    "fastmcp[code-mode]>=4.2.7",
+    "fastmcp[code-mode]>=4.2.10",
 ]
 dev = [
-    "fastmcp[code-mode]>=4.2.7",
+    "fastmcp[code-mode]>=4.2.10",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.4.1.post1",
     "pytest-cov>=7.1.0",
-    "mypy>=2.4.1",
-    "opentelemetry-sdk>=1.45.3",
-    "ruff>=0.17.6",
+    "mypy>=2.5.0",
+    "opentelemetry-sdk>=1.46.2",
+    "ruff>=0.17.7",
     "twine>=7.0.0",
     "packaging>=26.4",
 ]
