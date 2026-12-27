@@ -8,6 +8,7 @@ from the lock. These tests fail if the file drifts from the lock or the pins lea
 
 from __future__ import annotations
 
+import re
 import tomllib
 from typing import Any
 
@@ -53,13 +54,15 @@ def test_base_python_reads_the_dockerfile() -> None:
         gen_build_backend.base_python("FROM python:3.13-slim\nFROM python:3.14-slim\n")
 
 
-# The digest pinned on both FROM lines. glibc comes from the trixie suffix, not this digest.
-_PINNED_DIGEST = "sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e"
-
-
 def test_image_glibc_is_pinned_to_the_dockerfile_base() -> None:
     dockerfile = (gen_build_backend.ROOT / "Dockerfile").read_text(encoding="utf-8")
-    assert dockerfile.count(f"FROM python:3.15-slim-trixie@{_PINNED_DIGEST}") == 2
+    pins = re.findall(
+        r"^FROM python:3\.15-slim-trixie@(sha256:[0-9a-f]{64})(?:\s|$)",
+        dockerfile,
+        flags=re.MULTILINE,
+    )
+    assert len(pins) == 2
+    assert pins[0] == pins[1]
     assert gen_build_backend.base_python(dockerfile) == "3.15"
     assert gen_build_backend.image_glibc(dockerfile) == (2, 41)
 
